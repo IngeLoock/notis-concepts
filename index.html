@@ -110,12 +110,14 @@ table.cmp td.v{width:236px;padding-right:20px}
 @media (prefers-reduced-motion:reduce){
   html{scroll-snap-type:none}
   .r,.ml i,.im,.half,.im img,.half img,.bleed,.draw{opacity:1!important;transform:none!important;clip-path:none!important;transition:none!important}
+  html.m section{opacity:1!important;transition:none!important}
   body{transition:none}
 }
 
 /* ---------- phones and small screens: a stacked page that scrolls normally ---------- */
-html.m{scroll-snap-type:none}
-html.m section{height:auto;min-height:0}
+html.m{scroll-snap-type:y proximity}
+html.m section{height:auto;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;scroll-snap-align:start;opacity:0;transition:opacity .7s ease}
+html.m section.act{opacity:1}
 html.m .stage{position:relative;left:auto;top:auto;width:auto;height:auto;margin:0;transform:none;padding:64px 22px 56px;pointer-events:auto}
 html.m section.full .stage{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center}
 html.m .a{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:auto!important;height:auto!important;margin:0 0 26px}
@@ -128,7 +130,7 @@ html.m section .cap-b{font-size:15px!important}
 html.m section .contact{text-align:left!important}
 html.m section .li{font-size:17px;padding:15px 0!important;flex-wrap:wrap;gap:4px 18px!important}
 html.m h1.ml{font-size:15vw!important}
-html.m h2.ml,html.m p.ml{font-size:9vw!important}
+html.m h2.ml,html.m p.ml{font-size:8.4vw!important}
 html.m section .h{font-size:7vw!important}
 html.m section h2.hh{font-size:13vw!important}
 html.m section p.hh{font-size:7vw!important}
@@ -137,15 +139,18 @@ html.m section.t-photo .hs{font-size:10vw!important}
 html.m .word{font-size:11vw;margin:0 .32em .04em 0}
 html.m .ml>span{overflow:visible;padding:0;margin:0;text-wrap:balance}
 html.m .ml i{transform:translateY(22px);opacity:0}
-html.m section.in .ml i{opacity:1;transform:none;transition:opacity .9s ease,transform 1.1s var(--ease);transition-delay:calc(min(var(--i,0),6)*70ms + 80ms)}
-html.m section.in .r{transition-delay:calc(min(var(--i,0),6)*70ms + 120ms)}
-html.m section.in .im,html.m section.in .half,html.m section.in .im img,html.m section.in .half img{transition-delay:calc(min(var(--i,0),6)*70ms + 60ms)}
+/* on phones each piece animates in as it scrolls into view */
+html.m .im,html.m .half,html.m .half.band,html.m .half.fromtop,html.m .half.band.fromtop{clip-path:inset(0 0 98% 0)}
+html.m .ml.on i{opacity:1;transform:none;transition:opacity 1s ease,transform 1.2s var(--ease);transition-delay:var(--d,0ms)}
+html.m .r.on{opacity:1;transform:none;transition:opacity 1s ease,transform 1.2s var(--ease);transition-delay:var(--d,0ms)}
+html.m .im.on,html.m .half.on,html.m .half.band.on,html.m .half.band.fromtop.on{clip-path:inset(0);transition:clip-path 1.4s var(--ease);transition-delay:var(--d,0ms)}
+html.m .im.on img,html.m .half.on img{transform:none;transition:transform 2.4s var(--ease);transition-delay:var(--d,0ms)}
+html.m .draw.on{transform:none;transition:transform 1.3s var(--ease);transition-delay:var(--d,0ms)}
+html.m section.act .bleed{opacity:1;transform:none;transition:opacity 1.5s ease,transform 7s cubic-bezier(.2,.6,.2,1)}
 html.m .im img{height:auto}
 html.m .half{position:relative;width:100%!important;height:auto;left:auto!important;right:auto!important;top:auto!important;aspect-ratio:4/5}
 html.m .half.band{aspect-ratio:3/2}
 html.m .bleed.logo{position:relative;inset:auto;width:100%;aspect-ratio:3/2}
-html.m section.t-photo{min-height:74vh;min-height:74svh;display:flex;align-items:center}
-html.m section.t-photo .stage{width:100%}
 html.m .sws{display:grid;grid-template-columns:1fr 1fr;gap:24px 14px}
 html.m .sw{position:static;width:auto}
 html.m .sw .chip{height:110px}
@@ -234,16 +239,31 @@ const IMG={"c3-beach": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDA
   const mq=matchMedia('(max-width: 1000px), (max-height: 520px)');
   let mobile=false;
   function fit(){ if(mobile) root.style.removeProperty('--s'); else root.style.setProperty('--s',Math.min(innerWidth/1600,innerHeight/900)); }
-  // phones get a stacked page that scrolls normally, each section on its own colour
-  function setMode(){ mobile=mq.matches; root.classList.toggle('m',mobile);
-    secs.forEach(s=>{ s.style.backgroundColor=mobile?s.dataset.bg:''; }); fit(); }
+  // phones get a stacked page: sections share the page colour, which changes as you scroll
+  function setMode(){ const was=mobile; mobile=mq.matches; root.classList.toggle('m',mobile);
+    if(was!==mobile) secs.forEach(s=>s.classList.remove('in','act')); fit(); }
+  // on phones, reveal each piece as it scrolls into view
+  const pieces=[...document.querySelectorAll('section .r, section .ml, section .im, section .half, section .draw')];
+  let live=pieces.slice();
+  function showPieces(h){ let k=0; const edge=(scrollY+h>=root.scrollHeight-4)?1:.92;
+    live=live.filter(p=>{ const r=p.getBoundingClientRect();
+      if(r.width===0&&r.height===0) return true;
+      if(r.top<h*edge&&r.bottom>0){ p.style.setProperty('--d',(60+Math.min(k,6)*90)+'ms'); p.classList.add('on'); k++; return false; }
+      return true; }); }
   function pad(n){ return (n<10?'0':'')+n; }
   function update(){
     const h=innerHeight; let idx=Math.max(cur,0), best=-1;
-    secs.forEach((s,i)=>{ const r=s.getBoundingClientRect();
-      const ov=Math.max(0,Math.min(r.bottom,h)-Math.max(r.top,0));
-      if(mobile){ if(r.top<h*.88&&r.bottom>0) s.classList.add('in'); }
-      else { const v=ov/h; if(v>=.6) s.classList.add('in'); else if(v<=.02) s.classList.remove('in'); }
+    if(mobile){
+      // the section crossing the middle of the screen sets the colour; sections whose
+      // text colour suits that background stay visible, the others fade out
+      const rs=secs.map(s=>s.getBoundingClientRect()); idx=0;
+      rs.forEach((r,i)=>{ if(r.top<=h*.5) idx=i; });
+      const tone=secs[idx].dataset.ui;
+      secs.forEach((s,i)=>s.classList.toggle('act',rs[i].bottom>0&&rs[i].top<h&&s.dataset.ui===tone));
+      if(live.length) showPieces(h);
+    } else secs.forEach((s,i)=>{ const r=s.getBoundingClientRect();
+      const ov=Math.max(0,Math.min(r.bottom,h)-Math.max(r.top,0)), v=ov/h;
+      if(v>=.6) s.classList.add('in'); else if(v<=.02) s.classList.remove('in');
       if(ov>best){ best=ov; idx=i; } });
     if(idx!==cur){ cur=idx; const s=secs[idx];
       body.style.backgroundColor=s.dataset.bg;
