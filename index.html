@@ -236,6 +236,25 @@ const IMG={"c3-beach": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDA
   const first={}; secs.forEach((s,i)=>{ if(first[s.dataset.ch]===undefined) first[s.dataset.ch]=i; });
   let cur=-1, anim=null, lock=0;
 
+  // open alerts to Inge's phone via ntfy (skipped for her own visits: open once with ?me)
+  let ping=function(){};
+  try{
+    const T='https://ntfy.sh/sl-praxis-9e5e811b4e';
+    if(/[?&]me\b/.test(location.search)){ try{ localStorage.setItem('sl_me','1'); }catch(e){} }
+    let isMe=false; try{ isMe=localStorage.getItem('sl_me')==='1'; }catch(e){}
+    if(!isMe&&location.protocol!=='file:'){
+      ping=function(msg,tag){ try{ fetch(T+'?title='+encodeURIComponent('Notis presentation')+'&tags='+tag,{method:'POST',body:msg,mode:'no-cors',keepalive:true}); }catch(e){} };
+      const dev=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)?'a phone':'a computer';
+      const t=new Date().toLocaleTimeString('en-AU',{timeZone:'Australia/Brisbane',hour:'numeric',minute:'2-digit'});
+      ping('Opened on '+dev+' at '+t,'eyes');
+    }
+  }catch(e){}
+  const seen={};
+  function track(idx){
+    if(secs[idx].dataset.ch==='2'&&!seen.c2){ seen.c2=1; ping('Reached Concept 2','two'); }
+    if(idx===secs.length-1&&!seen.end){ seen.end=1; ping('Reached the end','checkered_flag'); }
+  }
+
   const mq=matchMedia('(max-width: 1000px), (max-height: 520px)');
   let mobile=false;
   function fit(){ if(mobile) root.style.removeProperty('--s'); else root.style.setProperty('--s',Math.min(innerWidth/1600,innerHeight/900)); }
@@ -266,6 +285,7 @@ const IMG={"c3-beach": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDA
       if(v>=.6) s.classList.add('in'); else if(v<=.02) s.classList.remove('in');
       if(ov>best){ best=ov; idx=i; } });
     if(idx!==cur){ cur=idx; const s=secs[idx];
+      track(idx);
       body.style.backgroundColor=s.dataset.bg;
       root.style.setProperty('--uic',s.dataset.ui==='light'?'#F2F1ED':'#111111');
       bar.style.width=(idx/(secs.length-1)*100)+'%';
